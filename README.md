@@ -1,3 +1,45 @@
+# FFmpeg-Ounce README
+
+This is a FFMPEG port for Switch 2/Ounce, utilizing viddec.
+
+
+It can currently decode these formats via the T239's NVDEC:
+ - H.264
+ - ~H.265~ (supported in HW, not in software)
+ - VP8
+ - VP9
+ - AV1
+
+
+H.265 and H.266 are supported via software
+
+
+The lib can also be dynamically linked into your app to avoid the high file size (static link is always available)
+
+## Why not H.265?
+
+TLDR: Licensing
+
+
+There is actually a *fully implemented* H.265 decoder on S2 in GSV and HW, but the GSV service will reject H.265 streams before it goes through the path (bitmask).
+
+
+Thus, to get full HW H.265 decode, a bug allowing ARB Read inside GSV1 is nessesary, to get its KProcess handle for patching with kaiHEN's RO
+
+
+For anyone who wants to pursue this further and find a way via GSV1, GSV1 is just the Tegra multimedia stack (with L1 Widevine in GSV1, it's hinted in PRODINFOF and code, but who knows if keys are there), but with Nintendo TIPC:
+ - nvMMLite
+ - OMX IL Core
+ - NvOS
+ - NvMM
+ - NvMedia
+
+There is no NvSci (even though this is a orin based chip)
+
+
+And before you ask - can't you just manually open NVDEC? No. GSV1 holds NVDEC's session, so you must kill GSV1 or use Raw MMIO (neither of which are good ideas)
+
+
 # FFmpeg README
 
 FFmpeg is a collection of libraries and tools to process multimedia content
