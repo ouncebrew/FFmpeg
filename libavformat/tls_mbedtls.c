@@ -26,6 +26,7 @@
 #include <mbedtls/platform.h>
 #include <mbedtls/ssl.h>
 #include <mbedtls/x509_crt.h>
+#include <mbedtls/bignum.h>
 #include <mbedtls/debug.h>
 #include <mbedtls/timing.h>
 #ifdef MBEDTLS_PSA_CRYPTO_C
@@ -59,7 +60,7 @@ static int mbedtls_x509_fingerprint(char *cert_buf, size_t cert_sz, char **finge
         return AVERROR(EINVAL);
     }
 
-    if ((ret = mbedtls_sha256(crt.raw.p, crt.raw.len, md, 0)) != 0) {
+    if ((ret = mbedtls_sha256_ret(crt.raw.p, crt.raw.len, md, 0)) != 0) {
         mbedtls_x509_crt_free(&crt);
         return AVERROR(EINVAL);
     }
@@ -156,6 +157,7 @@ static int mbedtls_gen_x509_cert(mbedtls_pk_context *key, char *cert_buf, size_t
     struct tm tm;
     char not_before[16], not_after[16];
     unsigned char serial[20];
+    mbedtls_mpi serial_mpi;
     mbedtls_entropy_context entropy;
     mbedtls_ctr_drbg_context ctr_drbg;
     mbedtls_x509write_cert crt;
@@ -163,6 +165,7 @@ static int mbedtls_gen_x509_cert(mbedtls_pk_context *key, char *cert_buf, size_t
     mbedtls_entropy_init(&entropy);
     mbedtls_ctr_drbg_init(&ctr_drbg);
     mbedtls_x509write_crt_init(&crt);
+    mbedtls_mpi_init(&serial_mpi);
 
     if ((ret = mbedtls_ctr_drbg_seed(&ctr_drbg, mbedtls_entropy_func, &entropy, NULL, 0)) != 0) {
         av_log(NULL, AV_LOG_ERROR, "mbedtls_ctr_drbg_seed returned %d\n", ret);
@@ -189,8 +192,13 @@ static int mbedtls_gen_x509_cert(mbedtls_pk_context *key, char *cert_buf, size_t
         goto end;
     }
 
-    if ((ret = mbedtls_x509write_crt_set_serial_raw(&crt, serial, sizeof(serial))) != 0) {
-        av_log(NULL, AV_LOG_ERROR, "mbedtls_x509write_crt_set_serial_raw returned %d\n", ret);
+    if ((ret = mbedtls_mpi_read_binary(&serial_mpi, serial, sizeof(serial))) != 0) {
+        av_log(NULL, AV_LOG_ERROR, "mbedtls_mpi_read_binary returned %d\n", ret);
+        goto end;
+    }
+
+    if ((ret = mbedtls_x509write_crt_set_serial(&crt, &serial_mpi)) != 0) {
+        av_log(NULL, AV_LOG_ERROR, "mbedtls_x509write_crt_set_serial returned %d\n", ret);
         goto end;
     }
 
@@ -212,6 +220,7 @@ static int mbedtls_gen_x509_cert(mbedtls_pk_context *key, char *cert_buf, size_t
     }
 
 end:
+    mbedtls_mpi_free(&serial_mpi);
     mbedtls_entropy_free(&entropy);
     mbedtls_ctr_drbg_free(&ctr_drbg);
     mbedtls_x509write_crt_free(&crt);
